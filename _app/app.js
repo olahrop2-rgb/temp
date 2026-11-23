@@ -5269,9 +5269,9 @@ function leadClick(x, y) {
   if (SYM_TOOLS.includes(drawTool)) {                       // составной знак ГОСТ: значение спрашивается сразу, правится плашкой «Текст»
     const uk = dLang === 'uk', ask = { rough: [uk ? 'Шорсткість (ГОСТ 2.309), напр. Ra 3,2' : 'Шероховатость (ГОСТ 2.309), напр. Ra 3,2', 'Ra 3,2'],
       tolf: [uk ? 'Допуск форми (ГОСТ 2.308): знак, значення, база — через пробіл' : 'Допуск формы (ГОСТ 2.308): знак, значение, база — через пробел', '∥ 0,1 А'],
-      datum: [uk ? 'База: літера' : 'База: буква', 'А'], weld: [uk ? 'Зварний шов (ГОСТ 2.312): тип і катет' : 'Сварной шов (ГОСТ 2.312): тип и катет', 'ГОСТ 14771-76-Т1-△3'] }[drawTool];
+      datum: [uk ? 'База: літера' : 'База: буква', 'А'], chamf: [uk ? 'Фаска: катет × кут (кілька однакових — «2 фаски 2×45°»)' : 'Фаска: катет × угол (несколько одинаковых — «2 фаски 2×45°»)', '2×45°'], weld: [uk ? 'Зварний шов (ГОСТ 2.312): тип і катет' : 'Сварной шов (ГОСТ 2.312): тип и катет', 'ГОСТ 14771-76-Т1-△3'] }[drawTool];
     const v = prompt(ask[0], ask[1]); if (v === null || !v.trim()) { tpts = []; preview = null; undoS.pop(); drawOverlay(); return; }
-    n.sym = drawTool; n.txt = [v.trim()];
+    if (drawTool !== 'chamf') n.sym = drawTool; n.txt = [v.trim()];
   }
   mnotes.push(n); selNote = n; selDim = selSec = null; ctxFor = null;
   tpts = []; preview = null; $('st').textContent = L('h_lead'); drawOverlay();
@@ -5345,7 +5345,7 @@ function tubeToolClick(un, x, y) {
   tubeT = drawTool === 'chain' ? best : drawTool === 'base' ? tubeT : null;   // цепочка — от последней точки, от базы — от первой
   drawOverlay();
 }
-const SYM_TOOLS = ['rough', 'tolf', 'datum', 'weld'];
+const SYM_TOOLS = ['rough', 'tolf', 'datum', 'weld', 'chamf'];   // chamf — фаска: обычная выноска с текстом «2×45°»
 function toolClick(x, y) {
   if (SYM_TOOLS.includes(drawTool)) { leadClick(x, y); return; }
   if (drawTool === 'pos') {
@@ -5966,7 +5966,7 @@ const DIC = {
   clr: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
   dia: '<circle cx="12" cy="12" r="7.5"/><path d="M6.7 17.3L17.3 6.7"/><path d="M14 6.7h3.3V10"/>',
   rad: '<circle cx="12" cy="12" r="7.5"/><path d="M12 12l5.3-5.3"/><circle cx="12" cy="12" r=".9" fill="currentColor"/>',
-  lead: '<path d="M4 20l7-7h9"/><circle cx="4" cy="20" r="1.4" fill="currentColor"/><path d="M12 9.5h8"/>', rough: '<path d="M4 12l4 8 7-15h6"/>', tolf: '<rect x="3" y="8" width="18" height="8"/><path d="M9 8v8M15 8v8"/>', datum: '<path d="M6 20h8l-4-6z" fill="currentColor"/><path d="M10 14V9"/><rect x="6" y="3" width="8" height="6"/>', weld: '<path d="M4 20l8-10h9"/><path d="M4 20l1.5-4.5M4 20l4.5-1.2"/><path d="M14 10l2-4 2 4"/>',
+  lead: '<path d="M4 20l7-7h9"/><circle cx="4" cy="20" r="1.4" fill="currentColor"/><path d="M12 9.5h8"/>', rough: '<path d="M4 12l4 8 7-15h6"/>', chamf: '<path d="M3 20V9l6-6h12"/><path d="M8 8l6 6h7"/>', tolf: '<rect x="3" y="8" width="18" height="8"/><path d="M9 8v8M15 8v8"/>', datum: '<path d="M6 20h8l-4-6z" fill="currentColor"/><path d="M10 14V9"/><rect x="6" y="3" width="8" height="6"/>', weld: '<path d="M4 20l8-10h9"/><path d="M4 20l1.5-4.5M4 20l4.5-1.2"/><path d="M14 10l2-4 2 4"/>',
   pos: '<circle cx="16" cy="8" r="5"/><path d="M3.5 20.5l8.8-8.8"/><circle cx="3.5" cy="20.5" r="1.3" fill="currentColor"/>',
   cut: '<path d="M4 3.5h5M4 3.5v4.5M20 20.5h-5M20 20.5V16"/><path d="M4 20L20 4" stroke-dasharray="3.2 2"/>',
   sect: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 12l8-4 8 4-8 4z" fill="currentColor" fill-opacity=".3"/>',
@@ -5996,7 +5996,7 @@ const DTXT = {
     exit: 'Модель', tab_view: 'Вид', tab_dims: 'Размеры', tab_marks: 'Обозначения', tab_sheet: 'Лист', tab_set: 'Настройки',
     g_views: 'Виды', g_look: 'Отображение', g_fac: 'Фасады', g_scale: 'Масштаб', g_show: 'Показ',
     g_put: 'Проставить', g_auto: 'По модели', g_ends: 'Концы', g_edit: 'Правка',
-    g_mdia: 'Отверстия', g_mlead: 'Выноски', g_mcut: 'Разрезы', g_msym: 'Знаки ГОСТ', rough: 'Шерохо-ватость', tolf: 'Допуск формы', datum: 'База', weld: 'Сварной шов', g_frame: 'Кадр', g_save: 'Сохранить', g_folder: 'Папки отчёта',
+    g_mdia: 'Отверстия', g_mlead: 'Выноски', g_mcut: 'Разрезы', g_msym: 'Знаки ГОСТ', chamf: 'Фаска', h_chamf: 'Фаска: щёлкни по фаске, потом — где поставить полку', rough: 'Шерохо-ватость', tolf: 'Допуск формы', datum: 'База', weld: 'Сварной шов', g_frame: 'Кадр', g_save: 'Сохранить', g_folder: 'Папки отчёта',
     g_theme: 'Оформление', g_lang: 'Язык',
     front: 'Спереди', back: 'Сзади', left: 'Слева', right: 'Справа', top: 'Сверху', iso: 'Изометрия',
     lines: 'Линии', color: 'Цвет', hid: 'Невидимые', t_hid: 'Линии за деталями — тонкие светлые, на экране и в листе SVG', nofac: 'Без фасадов',
@@ -6056,7 +6056,7 @@ const DTXT = {
     exit: 'Модель', tab_view: 'Вигляд', tab_dims: 'Розміри', tab_marks: 'Позначення', tab_sheet: 'Аркуш', tab_set: 'Налаштування',
     g_views: 'Види', g_look: 'Відображення', g_fac: 'Фасади', g_scale: 'Масштаб', g_show: 'Показ',
     g_put: 'Проставити', g_auto: 'За моделлю', g_ends: 'Кінці', g_edit: 'Правка',
-    g_mdia: 'Отвори', g_mlead: 'Виноски', g_mcut: 'Розрізи', g_msym: 'Знаки ГОСТ', rough: 'Шорсткість', tolf: 'Допуск форми', datum: 'База', weld: 'Зварний шов', g_frame: 'Кадр', g_save: 'Зберегти', g_folder: 'Теки звіту',
+    g_mdia: 'Отвори', g_mlead: 'Виноски', g_mcut: 'Розрізи', g_msym: 'Знаки ГОСТ', chamf: 'Фаска', h_chamf: 'Фаска: клікни по фасці, потім — де поставити полицю', rough: 'Шорсткість', tolf: 'Допуск форми', datum: 'База', weld: 'Зварний шов', g_frame: 'Кадр', g_save: 'Зберегти', g_folder: 'Теки звіту',
     g_theme: 'Оформлення', g_lang: 'Мова',
     front: 'Спереду', back: 'Ззаду', left: 'Зліва', right: 'Справа', top: 'Згори', iso: 'Ізометрія',
     lines: 'Лінії', color: 'Колір', hid: 'Невидимі', t_hid: 'Лінії за деталями — тонкі світлі, на екрані й в аркуші SVG', nofac: 'Без фасадів',
@@ -6158,7 +6158,7 @@ const DCMD = {
   clr: { act: () => { pushUndo(); for (const dm of dims.filter(dimHere)) removeDim(dm); for (const q of secs.filter(secHere)) secs.splice(secs.indexOf(q), 1);
     { const vk = viewKey(); for (let i = mnotes.length - 1; i >= 0; i--) if (mnotes[i].hand && (mnotes[i].mk ?? null) === metalCur && mnotes[i].vk === vk) mnotes.splice(i, 1); selNote = null; } const F = flags(); F.mod = F.all = false; selDim = selSec = null; drawOverlay(); } },
   sect: { act: () => setTool(drawTool === 'sect' ? null : 'sect'), on: isT('sect') },
-  lead: { act: () => setTool(drawTool === 'lead' ? null : 'lead'), on: isT('lead') }, rough: { act: pickT('rough'), on: isT('rough') }, tolf: { act: pickT('tolf'), on: isT('tolf') }, datum: { act: pickT('datum'), on: isT('datum') }, weld: { act: pickT('weld'), on: isT('weld') },
+  lead: { act: () => setTool(drawTool === 'lead' ? null : 'lead'), on: isT('lead') }, chamf: { act: pickT('chamf'), on: isT('chamf') }, rough: { act: pickT('rough'), on: isT('rough') }, tolf: { act: pickT('tolf'), on: isT('tolf') }, datum: { act: pickT('datum'), on: isT('datum') }, weld: { act: pickT('weld'), on: isT('weld') },
   dia: soon, rad: soon, pos: { act: () => setTool(drawTool === 'pos' ? null : 'pos'), on: isT('pos') }, cut: soon, detail: { act: pickT('detail'), on: isT('detail') },
   svg: { act: () => saveSheet() }, png: { act: () => saveShot() }, refresh: { act: () => refreshList() },
   th_light: { act: () => setTheme('light'), on: () => dTheme === 'light' }, th_dark: { act: () => setTheme('dark'), on: () => dTheme === 'dark' },
@@ -6182,7 +6182,7 @@ const RIB = {
          ['scale', 'scale'], ['show', 'big', ['showall', 'tree']]],
   dims: [['put', 'big', ['sel', 'lin', 'chain', 'base', 'gab', 'ang']], ['auto', 'big', ['mod', 'fac', 'easy', 'all']], ['ends', 'sm', ['tick', 'arrow']],
          ['edit', 'sm', ['undo', 'redo', 'clr']]],
-  marks: [['mdia', 'big', ['dia', 'rad']], ['mlead', 'big', ['lead', 'pos']], ['msym', 'big', ['rough', 'tolf', 'datum', 'weld']], ['mcut', 'big', ['cut', 'sect', 'detail']]],
+  marks: [['mdia', 'big', ['dia', 'rad']], ['mlead', 'big', ['lead', 'pos', 'chamf']], ['msym', 'big', ['rough', 'tolf', 'datum', 'weld']], ['mcut', 'big', ['cut', 'sect', 'detail']]],
   sheet: [['frame', 'frame'], ['save', 'big', ['svg', 'png']], ['folder', 'big', ['refresh']]],
   set: [['theme', 'big', ['th_light', 'th_dark', 'th_blue']], ['lang', 'big', ['ru', 'uk']]],
 };
@@ -8721,7 +8721,7 @@ async function metalPdf(suffix) {
   }
 }
 // для самопроверки в невидимом браузере: данные, лист, размеры и выноски текущего листа
-window.__metal = { data: () => metalData(), variant: (i, make) => { variantSwitch(i, make); return OV.vars.map((v, k) => (k === OV.cur ? '*' : '') + v.name).join(' | '); }, bw: s => svgBW(s), relay: () => metalRelay(metalData().all.find(x => x.u === metalCur)), merge: (src, dst) => { const o = metalData().own.filter(x => x.one), A = o.find(x => x.name === src), B = o.find(x => x.name === dst); if (!A || !B) return 'нет листа'; tubeMergeSet(A, B); return metalData().own.filter(x => x.one && !sheetGone(x)).map(x => x.name).join(' | '); }, auditAll: async () => (await metalAuditAll()).bad, audit: async u => { const un = metalData().all.find(x => x.u === u); const cur = metalCur, av = cur !== null ? (metalData().all.find(x => x.u === cur) || {}).actV : 0; const r = await metalAudit(un); metalBackTo(cur, av); return r; }, parts: () => metalData().units.map(u => [unitTitle(u), unitParts(u)]), lines: () => metalBlockLines(metalData().all.find(x => x.u === metalCur), drawN).map(x => x[0]), geo: () => { const un = metalData().all.find(x => x.u === metalCur), R = v => Math.round(v * 10) / 10, vw = metalViews(un); return { n: drawN, views: vw.map(w => [w.v, R(w.px), R(w.py), metalViewRect(w).map(R).join(' ')]), iso: (g => [R(g.x), R(g.y), R(g.s)])(metalIsoGeo(un)), blk: metalBlockRect(un, drawN).map(R), grp: metalGroup(un, vw).map(w => w.v) }; }, dragGrp: (dx, dy) => { const un = metalData().all.find(x => x.u === metalCur), vw = metalViews(un), P = {}; for (const w of vw) P[w.v] = [w.px, w.py]; metalDragGroup(un, metalGroup(un, vw).map(w => w.v), P, dx, dy); drawOverlay(); }, ov: () => OV, key: u => sheetKey(metalData().all.find(x => x.u === u)), ids: () => dims.filter(d => d.mk === metalCur && d.id).map(d => [d.id, d.hid ? 1 : 0, Math.round(d.off.length() * 10) / 10]), hide: id => { const d = dims.find(q => q.mk === metalCur && q.id === id); if (d) { pushUndo(); dimDelete(d); drawOverlay(); } return !!d; }, unhide: () => ovUnhide(metalData().all.find(x => x.u === metalCur)), state: () => freeState(), auto: () => autoDims(), undo: () => drawUndo(), lost: () => metalData().own.map(u => [u.name, ovLost(u)]).filter(x => x[1].length), show: (u, vi) => metalShow(u, vi), off: () => metalOff(),
+window.__metal = { data: () => metalData(), varMenu: v => { const b = document.createElement('button'); b.dataset.mu = v; const m = document.querySelector('[data-mu=bw]'); if (!m) return 'меню закрыто'; m.parentNode.appendChild(b); b.click(); b.remove(); return OV.vars.map((q, k) => (k === OV.cur ? '*' : '') + q.name).join(' | '); }, variant: (i, make) => { variantSwitch(i, make); return OV.vars.map((v, k) => (k === OV.cur ? '*' : '') + v.name).join(' | '); }, bw: s => svgBW(s), relay: () => metalRelay(metalData().all.find(x => x.u === metalCur)), merge: (src, dst) => { const o = metalData().own.filter(x => x.one), A = o.find(x => x.name === src), B = o.find(x => x.name === dst); if (!A || !B) return 'нет листа'; tubeMergeSet(A, B); return metalData().own.filter(x => x.one && !sheetGone(x)).map(x => x.name).join(' | '); }, auditAll: async () => (await metalAuditAll()).bad, audit: async u => { const un = metalData().all.find(x => x.u === u); const cur = metalCur, av = cur !== null ? (metalData().all.find(x => x.u === cur) || {}).actV : 0; const r = await metalAudit(un); metalBackTo(cur, av); return r; }, parts: () => metalData().units.map(u => [unitTitle(u), unitParts(u)]), lines: () => metalBlockLines(metalData().all.find(x => x.u === metalCur), drawN).map(x => x[0]), geo: () => { const un = metalData().all.find(x => x.u === metalCur), R = v => Math.round(v * 10) / 10, vw = metalViews(un); return { n: drawN, views: vw.map(w => [w.v, R(w.px), R(w.py), metalViewRect(w).map(R).join(' ')]), iso: (g => [R(g.x), R(g.y), R(g.s)])(metalIsoGeo(un)), blk: metalBlockRect(un, drawN).map(R), grp: metalGroup(un, vw).map(w => w.v) }; }, dragGrp: (dx, dy) => { const un = metalData().all.find(x => x.u === metalCur), vw = metalViews(un), P = {}; for (const w of vw) P[w.v] = [w.px, w.py]; metalDragGroup(un, metalGroup(un, vw).map(w => w.v), P, dx, dy); drawOverlay(); }, ov: () => OV, key: u => sheetKey(metalData().all.find(x => x.u === u)), ids: () => dims.filter(d => d.mk === metalCur && d.id).map(d => [d.id, d.hid ? 1 : 0, Math.round(d.off.length() * 10) / 10]), hide: id => { const d = dims.find(q => q.mk === metalCur && q.id === id); if (d) { pushUndo(); dimDelete(d); drawOverlay(); } return !!d; }, unhide: () => ovUnhide(metalData().all.find(x => x.u === metalCur)), state: () => freeState(), auto: () => autoDims(), undo: () => drawUndo(), lost: () => metalData().own.map(u => [u.name, ovLost(u)]).filter(x => x[1].length), show: (u, vi) => metalShow(u, vi), off: () => metalOff(),
   views: () => { const un = metalData().all.find(x => x.u === metalCur); return un ? { act: un.actV, n: drawN, stat: (un.stat || []).map(s => s.v), v: metalViews(un).map(w => [w.v, Math.round(w.px), Math.round(w.py)]) } : null; },
   move: (v, dx, dy) => { const un = metalData().all.find(x => x.u === metalCur), P = {}; for (const w of metalViews(un)) P[w.v] = [w.px, w.py]; metalDragView(un, v, P, dx, dy); drawOverlay(); },
   sheet: () => { const un = metalData().all.find(x => x.u === metalCur), av = un.actV, s = metalSheetSvg(un); metalBackTo(un.u, av); return s; },
@@ -8988,7 +8988,7 @@ function metalMenu(b) {
   el.innerHTML = grpBtns + `<button data-mu="pdf"><span>${esc(ML('m_pdf'))}</span></button><button data-mu="rep"><span>${esc(ML('m_rep'))}</span></button><button data-mu="chk"><span>${esc(ML('m_chk'))}</span></button>` +
     exBtns + (cur ? `<button data-mu="relay"><span>${esc(dLang === 'uk' ? 'Перекласти аркуш заново' : 'Переразложить лист заново')}</span></button>` : '') +
     OV.vars.map((v, i) => `<button data-mu="var${i}" class="${i === OV.cur ? 'on' : ''}"><span>${esc(v.name)}</span></button>`).join('') +
-    `<button data-mu="varcopy"><span>${esc(dLang === 'uk' ? '+ варіант (копія цього)' : '+ вариант (копия этого)')}</span></button><button data-mu="varnew"><span>${esc(dLang === 'uk' ? '+ варіант чистий (автоматика)' : '+ вариант чистый (автоматика)')}</span></button>` +
+    `<button data-mu="varcopy"><span>${esc(dLang === 'uk' ? '+ варіант (копія цього)' : '+ вариант (копия этого)')}</span></button><button data-mu="varnew"><span>${esc(dLang === 'uk' ? '+ варіант чистий (автоматика)' : '+ вариант чистый (автоматика)')}</span></button><button data-mu="varname"><span>${esc(dLang === 'uk' ? 'перейменувати цей варіант' : 'переименовать этот вариант')}</span></button>${OV.vars.length > 1 ? `<button data-mu="vardel"><span>${esc(dLang === 'uk' ? 'видалити цей варіант' : 'удалить этот вариант')}</span></button>` : ''}` +
     `<button data-mu="bw"><span>${esc((dLang === 'uk' ? 'Видача: ' : 'Выдача: ') + (metalBW() ? (dLang === 'uk' ? 'ч/б (натисни — кольорова)' : 'ч/б (нажми — цветная)') : (dLang === 'uk' ? 'кольорова (натисни — ч/б)' : 'цветная (нажми — ч/б)')))}</span></button>` +
     (cur && ovHidden(cur).length ? `<button data-mu="unhide"><span>${esc((dLang === 'uk' ? 'Показати приховане (розміри, виноски)' : 'Показать скрытое (размеры, выноски)') + ' (' + ovHidden(cur).length + ')')}</span></button>` : '') +
     `<button data-mu="off"><span>${esc(ML('m_off'))}</span></button>`;
@@ -9010,7 +9010,7 @@ function metalMenu(b) {
   }; });
   el.querySelectorAll('[data-mu]').forEach(q => { q.onclick = e => {
     e.stopPropagation(); closeFly();
-    const v = q.dataset.mu; if (v === 'varcopy') variantSwitch(-1, 'copy'); else if (v === 'varnew') variantSwitch(-1, 'new'); else if (/^var\d+$/.test(v)) variantSwitch(+v.slice(3)); else if (v === 'relay') metalRelay(cur); else if (v === 'bw') { try { localStorage.setItem('metalBW', metalBW() ? '' : '1'); } catch (e2) {} toast(metalBW() ? 'выдача — ч/б' : 'выдача — цветная'); } else if (v === 'unhide') ovUnhide(cur); else if (v === 'off') metalOff(); else if (v === 'pdf') metalPdf(); else if (v === 'rep') metalReport(); else if (v === 'chk') metalAuditAll().then(A => metalCheckBox(metalChecks().concat(A.bad))); else metalShow(+v);   // «Проверить»: замечания по модели + проверка листов по картинке
+    const v = q.dataset.mu; if (v === 'varname') { const nm = prompt(dLang === 'uk' ? 'Назва варіанта' : 'Имя варианта', OV.vars[OV.cur].name); if (nm && nm.trim()) { OV.vars[OV.cur].name = nm.trim(); freeSaveSoon(); } } else if (v === 'vardel') { if (OV.vars.length > 1 && confirm((dLang === 'uk' ? 'Видалити варіант «' : 'Удалить вариант «') + OV.vars[OV.cur].name + '»?')) { const del = OV.cur; variantSwitch(del ? del - 1 : 1); OV.vars.splice(del, 1); OV.cur = OV.vars.indexOf(OV.vars.find(q => q.metal === OV.sheets)); freeSaveSoon(); } } else if (v === 'varcopy') variantSwitch(-1, 'copy'); else if (v === 'varnew') variantSwitch(-1, 'new'); else if (/^var\d+$/.test(v)) variantSwitch(+v.slice(3)); else if (v === 'relay') metalRelay(cur); else if (v === 'bw') { try { localStorage.setItem('metalBW', metalBW() ? '' : '1'); } catch (e2) {} toast(metalBW() ? 'выдача — ч/б' : 'выдача — цветная'); } else if (v === 'unhide') ovUnhide(cur); else if (v === 'off') metalOff(); else if (v === 'pdf') metalPdf(); else if (v === 'rep') metalReport(); else if (v === 'chk') metalAuditAll().then(A => metalCheckBox(metalChecks().concat(A.bad))); else metalShow(+v);   // «Проверить»: замечания по модели + проверка листов по картинке
   }; });
   el.classList.add('show');
   const r = b.getBoundingClientRect();
