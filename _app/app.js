@@ -4028,7 +4028,8 @@ function ledFacing(s) {
       for (let i = 0; i < P.count; i++) { s.p.g.worldToLocal(q.g.localToWorld(v.fromBufferAttribute(P, i))); const r = v.clone().sub(s.ctr), a = r.dot(s.dir);
         if (a >= s.lo - 5 && a <= s.hi + 5 && Math.abs(r.dot(side)) < 40 && Math.abs(r.dot(s.n)) < 60) out.push(r); } }
     return out; };
-  if (s.chunk) {
+  if (s.keepN) { /* направление уже выбрано по соседним кускам той же ленты (ledPrepare) */ }
+  else if (s.chunk) {
     const lp = nearPts(lens);
     if (lp.length) { const m = lp.reduce((a, r) => a + r.dot(s.n), 0) / lp.length; if (Math.abs(m) > 0.3) { if (m < 0) s.n.negate(); } else { const up = near(1), dn = near(-1); if (up < dn) s.n.negate(); } }
     else { const up = near(1), dn = near(-1); if (up < dn) s.n.negate(); }
@@ -4068,6 +4069,22 @@ function ledGlowTex() {
 function ledPrepare() {
   if (LED.ready) return; LED.ready = true;
   LED.strips.forEach(ledFacing);
+  // кусок изогнутой ленты светит туда же, куда соседние куски той же ленты: на тугой дуге у пола (002_1, R80) линза
+  // захватывала точки соседней части дуги, и один кусок разворачивался в тело — «фонарь» в нержавейку (Алексей 15.12)
+  const byTape = new Map(); for (const s of LED.strips) if (s.chunk) (byTape.get(s.p) || byTape.set(s.p, []).get(s.p)).push(s);
+  for (const cs of byTape.values()) {
+    if (cs.length < 3) continue;
+    // куски по порядку вдоль ленты: от крайнего (дальнего от середины) — к ближайшему следующему
+    const mid = cs.reduce((v, c) => v.add(c.ctr), new THREE.Vector3()).divideScalar(cs.length);
+    const chain = [cs.reduce((a, c) => c.ctr.distanceTo(mid) > a.ctr.distanceTo(mid) ? c : a)], left = new Set(cs); left.delete(chain[0]);
+    while (left.size) { const last = chain[chain.length - 1]; let nx = null; for (const c of left) if (!nx || c.ctr.distanceTo(last.ctr) < nx.ctr.distanceTo(last.ctr)) nx = c; chain.push(nx); left.delete(nx); }
+    // опора — самый длинный кусок (прямой участок, линза решает надёжно); дальше в обе стороны: соседние куски дуги
+    // поворачивают плавно, свет соседа не может смотреть в обратную сторону
+    const k0 = chain.reduce((b, c, i) => c.len > chain[b].len ? i : b, 0), flip = [];
+    const pass = (from, to, st) => { for (let i = from; i !== to; i += st) { const c = chain[i], p = chain[i - st]; if (c.n.dot(p.n) < -0.2) { c.n.negate(); flip.push(c); } } };
+    pass(k0 + 1, chain.length, 1); pass(k0 - 1, -1, -1);
+    for (const c of flip) { c.keepN = true; ledFacing(c); console.warn('подсветка: кусок ленты развёрнут по соседям', c.ctr.toArray().map(v => Math.round(v)).join(',')); }
+  }
   // линза — полупрозрачная часть светильника, или с самой маленькой глубиной по свету, если прозрачной нет
   for (const s of LED.strips) s.lens = s.fix.flatMap(q => q.meshes).filter(m => m.material.transparent || /линз/i.test(String(parts[m.userData.idx].n)));
   LED.simple = TOUCH && !ledCanBake();
