@@ -1,7 +1,7 @@
 // Проигрыватель модели Базиса: один на все проекты. Данные — ./model.json рядом со страницей проекта.
 import * as THREE from 'three';
 
-const APP_DATE = '2026-12-28 12:42 проба';   // ставит опубликовать_проигрыватель.ps1 при отправке
+const APP_DATE = '2026-12-28 12:53 проба';   // ставит опубликовать_проигрыватель.ps1 при отправке
 const $ = id => document.getElementById(id);
 // телефон/планшет: палец вместо мыши — свои жесты, компактные кнопки, структура снизу
 const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -154,7 +154,7 @@ document.body.insertAdjacentHTML('beforeend', `
   <p>📱 iPhone: «Поділитися» → «На екран „Додому“» — модель відкриватиметься на весь екран, без рядка браузера</p>
   <small>торкніться, щоб закрити</small></div>
 <div id="nfind"><div class="nfr"><input id="nq" type="search" inputmode="numeric" autocomplete="off" placeholder="номер деталі, напр. 225"><button id="nx" class="ic"></button></div>
-  <div class="nfr nsz"><input id="na" type="text" inputmode="decimal" autocomplete="off" placeholder="розмір"><i>×</i><input id="nb" type="text" inputmode="decimal" autocomplete="off" placeholder="розмір"><i>мм</i></div>
+  <div class="nfr nsz"><input id="na" type="text" inputmode="decimal" autocomplete="off" placeholder="ширина"><i>×</i><input id="nb" type="text" inputmode="decimal" autocomplete="off" placeholder="висота"><i>×</i><input id="nt" type="text" inputmode="decimal" autocomplete="off" placeholder="товщ."></div>
   <div class="nfr nsz"><select id="nm"></select></div><div id="nres"></div></div>
 <div id="nnote"><div class="nnh"><button id="nnPrev" class="ic"></button><span id="nnK"></span><button id="nnNext" class="ic"></button><button id="nnList" class="ic"></button><button id="nnX" class="ic"></button></div><div id="nnCur"></div><div id="nnAll"></div></div><div id="nmarks"></div>
 <div id="zv"><div class="zvh"><b id="zvT"></b><button id="zvX" class="ic"></button></div><div id="zvOld"></div><div class="zvr"><button id="zvMic"></button><button id="zvEar"></button></div><textarea id="zvTxt" rows="3" maxlength="4000" placeholder="або напишіть текстом"></textarea><input id="zvWho" maxlength="80" autocomplete="name" placeholder="хто ви (ім’я)"><button id="zvOk">зберегти</button><small>зауваження побачить лише конструктор</small></div>
@@ -4970,7 +4970,7 @@ function goPart(i) {
 // ---------------- поиск по размеру и материалу (монтажники 050, 28.12) ----------------
 // Деталь без этикетки: намерил рулеткой одну или две стороны, порядок любой, допуск 3 мм. Сравниваются все три стороны детали.
 // Размер — по самой детали в её осях; метки крепежа на пласти не считаются (выступают за край на 1 мм). Фурнитура не ищется.
-const FIND_TOL = 3; let findSz = null;
+const FIND_TOL = 3, FIND_TOL_T = 1; let findSz = null;   // толщина строже: 16 и 18 — разные плиты, 18 со шпоном = 18,4
 function partSizes() {
   if (findSz) return findSz;
   const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
@@ -4998,12 +4998,13 @@ function partSizes() {
 }
 const matName = i => { const od = M.objs[i]; return od && od.mn !== undefined && M.mnames ? matClean(M.mnames[od.mn]) : ''; };
 const matGroup = s => (/^[^\s\d]+/.exec(s.replace(/^\[[^\]]*\]\s*/, '')) || [''])[0].toLowerCase();
-// want — одна или две стороны; mat: '' — любой, 'g:шпон' — все с этим первым словом, 'm:имя' — один материал. Ближайшие по размеру — первыми
-function findBySize(want, mat) {
+// want — одна или две стороны; th — толщина (наименьшая сторона), 0 — любая; mat: '' — любой, 'g:шпон' — все с этим первым словом, 'm:имя' — один материал. Ближайшие по размеру — первыми
+function findBySize(want, mat, th) {
   const S = partSizes(), out = [];
   S.forEach((s, i) => {
     if (!s) return;
     if (mat) { const nm = matName(i); if (mat[0] === 'g' ? matGroup(nm) !== mat.slice(2) : nm !== mat.slice(2)) return; }
+    if (th && Math.abs(s[2] - th) > FIND_TOL_T + 0.05) return;
     let err = 0;
     if (want.length === 1) err = Math.min(...s.map(x => Math.abs(x - want[0])));
     else if (want.length === 2) { err = Infinity; for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) if (x !== y) err = Math.min(err, Math.max(Math.abs(s[x] - want[0]), Math.abs(s[y] - want[1]))); }
@@ -5024,9 +5025,9 @@ function showFound(hit) {
   b.expandByScalar(600); fitBox(b);
 }
 function wireFind() {
-  const box = $('nfind'), q = $('nq'), na = $('na'), nb = $('nb'), nm = $('nm'), res = $('nres'), x = $('nx'); let t = null;
+  const box = $('nfind'), q = $('nq'), na = $('na'), nb = $('nb'), nt = $('nt'), nm = $('nm'), res = $('nres'), x = $('nx'); let t = null;
   x.innerHTML = ICON.x; x.title = 'закрити пошук';
-  const close = () => { clearTimeout(t); box.classList.remove('show'); for (const e of [q, na, nb, nm]) e.blur(); setOn('bFind', false); };
+  const close = () => { clearTimeout(t); box.classList.remove('show'); for (const e of [q, na, nb, nt, nm]) e.blur(); setOn('bFind', false); };
   const mats = () => {
     if (nm.options.length) return;
     const cnt = {}, grp = {}; parts.forEach((p, i) => { if (p.kind !== 'p' && p.kind !== 'b') return; const s = matName(i); if (s) cnt[s] = (cnt[s] || 0) + 1; });
@@ -5036,7 +5037,7 @@ function wireFind() {
     for (const g of Object.keys(grp).filter(g => grp[g].length > 1).sort()) add('g:' + g, g + ' — усі (' + grp[g].reduce((s, k) => s + cnt[k], 0) + ')');
     for (const s of Object.keys(cnt).sort((c, d) => c.localeCompare(d, 'uk'))) add('m:' + s, s + ' (' + cnt[s] + ')');
   };
-  const bySize = () => na.value.trim() || nb.value.trim() || nm.value;
+  const bySize = () => na.value.trim() || nb.value.trim() || nt.value.trim() || nm.value;
   $('bFind').onclick = e => {
     e.stopPropagation();
     if (box.classList.contains('show')) { close(); return; }
@@ -5060,11 +5061,11 @@ function wireFind() {
   };
   const runSize = () => {
     res.replaceChildren();
-    const raw = [na.value, nb.value].map(s => s.trim()).filter(Boolean), want = raw.map(s => parseFloat(s.replace(',', '.')));
-    if (!raw.length && !nm.value) { findOff(); return; }
-    if (want.some(n => !(n > 0))) { msg('розмір — число в міліметрах'); return; }
-    const hit = findBySize(want, nm.value); showFound(hit);
-    if (!hit.length) { msg('такої деталі в цій моделі немає (допуск ' + FIND_TOL + ' мм)'); return; }
+    const raw = [na.value, nb.value].map(s => s.trim()).filter(Boolean), num = s => parseFloat(s.replace(',', '.')), want = raw.map(num), ts = nt.value.trim(), th = ts ? num(ts) : 0;
+    if (!raw.length && !ts && !nm.value) { findOff(); return; }
+    if (want.some(n => !(n > 0)) || (ts && !(th > 0))) { msg('розмір — число в міліметрах'); return; }
+    const hit = findBySize(want, nm.value, th); showFound(hit);
+    if (!hit.length) { msg('такої деталі в цій моделі немає (допуск ' + FIND_TOL + ' мм' + (th ? ', товщина ' + FIND_TOL_T + ' мм' : '') + ')'); return; }
     msg('знайдено: ' + hit.length);
     for (const i of hit.slice(0, 60)) {
       const p = parts[i], w = p.v.map(k => M.names[k]).reverse().slice(1, 4).join(' · ');
@@ -5073,10 +5074,10 @@ function wireFind() {
     }
     if (hit.length > 60) msg('у списку перші 60, підсвічені всі ' + hit.length + ' — уточніть розмір');
   };
-  q.addEventListener('input', () => { clearTimeout(t); na.value = nb.value = ''; nm.value = ''; res.replaceChildren(); t = setTimeout(run, 700); });
-  for (const e of [na, nb]) e.addEventListener('input', () => { clearTimeout(t); q.value = ''; res.replaceChildren(); t = setTimeout(runSize, 900); });
+  q.addEventListener('input', () => { clearTimeout(t); na.value = nb.value = nt.value = ''; nm.value = ''; res.replaceChildren(); t = setTimeout(run, 700); });
+  for (const e of [na, nb, nt]) e.addEventListener('input', () => { clearTimeout(t); q.value = ''; res.replaceChildren(); t = setTimeout(runSize, 900); });
   nm.addEventListener('change', () => { clearTimeout(t); q.value = ''; runSize(); });
-  for (const e of [q, na, nb, nm]) e.addEventListener('keydown', ev => {
+  for (const e of [q, na, nb, nt, nm]) e.addEventListener('keydown', ev => {
     ev.stopPropagation();
     if (ev.key === 'Enter' && e !== nm) { clearTimeout(t); if (e === q) run(); else { runSize(); e.blur(); } } else if (ev.key === 'Escape') close();
   });

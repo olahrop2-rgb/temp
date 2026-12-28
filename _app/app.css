@@ -367,6 +367,8 @@ html.draw body, html.draw.dlines body { background: transparent; color: var(--rb
 #nfind .nsz { margin-top: 6px; align-items: center; }
 #nfind .nsz i { font-style: normal; color: var(--muted); }
 #nfind .nsz input, #nfind select { border: 1px solid var(--line); }
+#nfind .nsz input { width: 0; padding: 7px 6px; }
+#nfind .nsz input::placeholder { font-size: 13px; }
 #nfind select { flex: 1; min-width: 0; width: 100%; font: inherit; font-size: 16px; padding: 7px 8px; border-radius: 8px; background: #fff; color: inherit; }
 #nres { max-height: 50vh; overflow: auto; }
 .touch #nres { max-height: 32vh; }
