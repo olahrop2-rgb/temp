@@ -1,7 +1,7 @@
 // Проигрыватель модели Базиса: один на все проекты. Данные — ./model.json рядом со страницей проекта.
 import * as THREE from 'three';
 
-const APP_DATE = '2026-12-29 20:26';   // ставит опубликовать_проигрыватель.ps1 при отправке
+const APP_DATE = '2026-12-29 20:27';   // ставит опубликовать_проигрыватель.ps1 при отправке
 const $ = id => document.getElementById(id);
 // телефон/планшет: палец вместо мыши — свои жесты, компактные кнопки, структура снизу
 const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -2178,7 +2178,7 @@ const MPAR = Math.sin(THREE.MathUtils.degToRad(2));      // ребро «пар�
 const MNAME = { pt: 'кут', hole: 'центр отвору', edge: 'ребро', face: 'грань', round: 'кругла поверхня' };
 const MROOM = { wall: 'стіна', floor: 'підлога', ceil: 'стеля', tile: 'плитка', glass: 'скло' };
 const mName = it => it.kind === 'room' ? (it.w.s ? MROOM[it.w.s.s.kind] || 'стіна' : 'лінія приміщення')
-  : it.kind === 'pt' && it.hole ? MNAME.hole : MNAME[it.kind];
+  : it.kind === 'pt' && it.hole ? MNAME.hole : it.kind === 'pt' && it.room ? 'кут приміщення' : MNAME[it.kind];
 function straightView() {
   if (cam.isPerspectiveCamera) return null;
   const v = cam.getWorldDirection(new THREE.Vector3());
@@ -2195,6 +2195,9 @@ function measAt(cx, cy) {
   const V = straightView();
   const scr = v => { const s = v.clone().project(cam); return [(s.x + 1) / 2 * innerWidth, (1 - s.y) / 2 * innerHeight]; };
   const p = snapAt(cx, cy, [TOUCH ? 22 : 12], true);
+  // вершина замеренной стены / пола — такая же точка, как угол детали; из двух рядом берётся та, что заметно ближе к пальцу
+  const rv = roomVertAt(cx, cy, TOUCH ? 22 : 12), pd = p ? scr(p) : null;
+  if (rv && (!p || rv.d < Math.hypot(pd[0] - cx, pd[1] - cy) - 4)) return { kind: 'pt', p: rv.p, hole: false, room: true };
   if (p) return { kind: 'pt', p, hole: snapHole };
   const e = edgeAt(cx, cy);
   // край круглого отверстия — это не ребро, а его центр
@@ -2251,6 +2254,10 @@ function measRoom(i1, i2) {
 }
 // размер между двумя взятыми: { a, b } — концы размера, или { err } — почему нельзя
 function measCalc(i1, i2) {
+  // линия помещения к ребру, точке или другой линии — обычный размер, как между рёбрами (Алексей 29.12: «указал ребро фальши,
+  // тыкаю в замеренную стену — ничего»); к грани детали и к стене / полу — прежним расчётом
+  const asEdge = i => i.kind === 'room' && i.w.e ? { kind: 'edge', p: i.p, e: i.w.e } : i, e1 = asEdge(i1), e2 = asEdge(i2);
+  if ([e1, e2].every(i => i.kind === 'edge' || i.kind === 'pt')) { i1 = e1; i2 = e2; }
   if (i1.kind === 'room' || i2.kind === 'room') return measRoom(i1, i2);
   const V = straightView(), flat = w => V ? w.addScaledVector(V, -w.dot(V)) : w;
   const pl = [i1, i2].filter(i => i.kind === 'face'), ln = [i1, i2].filter(i => i.kind === 'edge');
@@ -2264,7 +2271,8 @@ function measCalc(i1, i2) {
     a = from.p.clone(); w = flat(n.clone().multiplyScalar(n.dot(plane.p.clone().sub(a))));
   } else if (ln.length) {
     const d = ln[0].e.dir;
-    if (ln.length === 2 && Math.abs(ln[1].e.dir.dot(d)) <= PAR) return { err: 'ребра не паралельні — виберіть інше' };
+    // «плюс-минус параллельны» — до 10°: замеренные стены ровно не стоят (Алексей 29.12)
+    if (ln.length === 2 && Math.abs(ln[1].e.dir.dot(d)) <= Math.cos(THREE.MathUtils.degToRad(10))) return { err: 'ребра не паралельні — виберіть інше' };
     const from = ln.length === 2 ? i2 : (i1.kind === 'edge' ? i2 : i1), line = from === i1 ? i2 : i1;
     a = from.p.clone(); w = line.p.clone().sub(a); w.addScaledVector(d, -w.dot(d));
     if (V) { flat(w); const dd = flat(d.clone()); if (dd.lengthSq() > 0.01) { dd.normalize(); w.addScaledVector(dd, -w.dot(dd)); } }
@@ -2322,7 +2330,7 @@ function measClick(it, mouse) {
   const r = measCalc(meas1, it);
   if (r.err) { toast(r.err); return; }
   measClear();
-  const dm = r.label ? addDim(r.a, r.b, { label: r.label }) : addDim(r.a, r.b);
+  const dm = r.label ? addDim(r.a, r.b, { label: r.label }) : addDim(r.a, r.b, drawOn ? null : { comp: true });
   if (mouse && dm.axis) placing = { dm, base: r.a.clone().add(r.b).multiplyScalar(0.5) };
 }
 // ---------------- рулетка «до стін» ----------------
@@ -2368,6 +2376,26 @@ function roomLineAt(cx, cy, fit) {
   cand.sort((p, q) => p.d - q.d);
   for (const k of cand.slice(0, 20)) if (pointVisible(k.p)) return k;
   return cand[0];
+}
+// вершина помещения (конец линии замера) под курсором, видимая; линии открывания на фасадах — не помещение, не берутся
+function roomVertAt(cx, cy, R) {
+  root.updateMatrixWorld(true);
+  const room = new Set(ROOM.groups.flatMap(g => g.lines)), v = new THREE.Vector3(), s = new THREE.Vector3(), cand = [];
+  for (const pi of room) {
+    const pr = parts[pi]; if (!pr || !pr.g.visible) continue;
+    for (const ln of pr.g.children) {
+      if (!ln.isLineSegments) continue;
+      const pos = ln.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        s.copy(v.fromBufferAttribute(pos, i).applyMatrix4(ln.matrixWorld)).project(cam); if (s.z > 1 || s.z < -1) continue;
+        const d = Math.hypot((s.x + 1) / 2 * innerWidth - cx, (1 - s.y) / 2 * innerHeight - cy);
+        if (d <= R) cand.push({ p: v.clone(), d });
+      }
+    }
+  }
+  cand.sort((a, b) => a.d - b.d);
+  for (const k of cand.slice(0, 20)) if (!cutAway(k.p) && pointVisible(k.p)) return k;
+  return null;
 }
 const sameWall = (p, q) => !!p && !!q && (p.f ? !!q.f && sameFace(p.f, q.f) : p.e ? !!q.e && sameEdge(p.e, q.e) : !!q.s && p.s.s === q.s.s);
 function wallHL(w, color) {
@@ -3350,7 +3378,12 @@ function buildDim(dm) {
   if (dm.g) scene.remove(dm.g);
   const g = new THREE.Group(); g.renderOrder = 10;
   const seg = pts => { const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lineMat()); l.renderOrder = 10; g.add(l); };
-  if (!dm.axis) { seg([dm.a, dm.b]); dm.mid = dm.a.clone().add(dm.b).multiplyScalar(0.5); }
+  if (!dm.axis) {
+    const pts = [dm.a, dm.b]; dm.mid = dm.a.clone().add(dm.b).multiplyScalar(0.5);
+    // косой размер «міряти»: рядом с прямой — катеты по ширине, глубине и высоте
+    if (dm.comp) { let p = dm.a.clone(); for (const k of ['x', 'z', 'y']) { if (Math.abs(dm.b[k] - p[k]) < 0.5) continue; const q = p.clone(); q[k] = dm.b[k]; pts.push(p, q); p = q; } }
+    seg(pts);
+  }
   else {
     // размерная линия — вдоль оси от смещённой первой точки; лапки идут поперёк оси от обеих точек
     // (для размера «по ширине/высоте/глубине» из косого лапки получаются разной длины — как в чертеже)
@@ -3373,6 +3406,12 @@ function buildDim(dm) {
   dm.g = g; g.visible = dimsShown && !drawOn; scene.add(g);   // в кресленні размеры рисует лист (по правилам чертежа)
   // лёгкие размеры подписаны словом («ширина 564»), у ящика число — расчётное («корисна висота 187»)
   dm.el.textContent = (dm.label ? dm.label + ' ' : '') + (dm.text != null ? dm.text : fmt(dm.axis ? dm.b.clone().sub(dm.a).dot(AX[dm.axis]) : dm.a.distanceTo(dm.b)));
+  // «міряти», размер наискосок: сразу и прямая, и по осям (Алексей 29.12) — выбирать в меню по числу не обязательно
+  dm.el.style.whiteSpace = '';
+  if (dm.comp && !dm.axis) {
+    const d = dm.b.clone().sub(dm.a);
+    dm.el.style.whiteSpace = 'pre'; dm.el.textContent = ['по прямій ' + fmt(d.length())].concat([['x', 'ширина'], ['y', 'висота'], ['z', 'глибина']].filter(([k]) => Math.abs(d[k]) > 0.5).map(([k, t]) => t + ' ' + fmt(d[k]))).join('\n');
+  }
 }
 // косой размер: щелчок по числу — перевести в размер по одной оси
 function axisMenu(dm) {
@@ -7725,7 +7764,7 @@ const undoS = [], redoS = [];
 function stateNow() {
   // mk — чей лист: без него отмена отдавала размеры и сечения всех листов тому, что открыт (тема 60, 11.11)
   return { dims: dims.map(d => ({ a: d.a.toArray(), b: d.b.toArray(), axis: d.axis, off: d.off.toArray(), label: d.label, text: d.text, vdir: d.vdir ? d.vdir.toArray() : null, auto: d.auto, chain: d.chain, fs: d.fs, mk: d.mk ?? null, ang: d.ang ? { c: d.ang.c.toArray(), p: d.ang.p.toArray() } : null,
-                                  x: { id: d.id, hid: d.hid, col: d.col, fsz: d.fsz, stag: d.stag, off0: d.off0 ? d.off0.toArray() : null, text0: d.text0, fx: d.fx ? JSON.parse(JSON.stringify(d.fx)) : undefined } })),
+                                  x: { id: d.id, comp: d.comp, hid: d.hid, col: d.col, fsz: d.fsz, stag: d.stag, off0: d.off0 ? d.off0.toArray() : null, text0: d.text0, fx: d.fx ? JSON.parse(JSON.stringify(d.fx)) : undefined } })),
            ph: parts.map(p => p.hidden ? '1' : '0').join(''), nh: Object.keys(nodes).filter(k => nodes[k].hidden), fac: hideFac, af: JSON.stringify(autoFlags),
            secs: secs.map(q => ({ a: q.a.toArray(), b: q.b.toArray(), s: q.s, vdir: q.vdir.toArray(), fs: q.fs, letter: q.letter, sN: q.sN, rot: q.rot, pos: q.pos.slice(), pi: q.pi, mk: q.mk ?? null })),
            notes: mnotes.filter(n => n.hand).map(n => Object.assign({}, n, { p: n.p.toArray(), q: n.q.slice(), txt: n.txt.slice() })),   // выноски рукой (тема 60)
@@ -7755,7 +7794,7 @@ function restoreState(s) {
   easyDims.length = 0; partDims.length = 0; gabDims.length = 0;
   for (const q of s.dims) {
     const dm = addDim(new THREE.Vector3().fromArray(q.a), new THREE.Vector3().fromArray(q.b), { label: q.label, text: q.text, fs: q.fs, mk: q.mk === undefined ? undefined : q.mk });
-    if (q.x) { for (const k of ['id', 'hid', 'col', 'fsz', 'stag', 'text0', 'fx']) if (q.x[k] !== undefined) dm[k] = q.x[k]; if (q.x.off0) dm.off0 = new THREE.Vector3().fromArray(q.x.off0); }
+    if (q.x) { for (const k of ['id', 'comp', 'hid', 'col', 'fsz', 'stag', 'text0', 'fx']) if (q.x[k] !== undefined) dm[k] = q.x[k]; if (q.x.off0) dm.off0 = new THREE.Vector3().fromArray(q.x.off0); }
     dm.axis = q.axis; dm.off = new THREE.Vector3().fromArray(q.off); dm.vdir = q.vdir ? new THREE.Vector3().fromArray(q.vdir) : null; dm.auto = q.auto; dm.chain = q.chain;
     if (q.ang) dm.ang = { c: new THREE.Vector3().fromArray(q.ang.c), p: new THREE.Vector3().fromArray(q.ang.p) };
     buildDim(dm);
